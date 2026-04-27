@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UnspinMe — Detect spin, bias & manipulation in any text</title>
+  <meta name="description" content="Paste any article, press release, or message. UnspinMe scans for media spin, bias, and psychological manipulation tactics." />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #ffffff;
+      --bg2: #f8f7f5;
+      --bg3: #f1f0ec;
+      --text: #1a1a18;
+      --text2: #5c5c58;
+      --text3: #9a9a94;
+      --border: rgba(0,0,0,0.12);
+      --border2: rgba(0,0,0,0.22);
+      --accent: #2563eb;
+      --accent-bg: #eff6ff;
+      --danger: #c0392b;
+      --danger-bg: #fdf0ef;
+      --warning: #a05c00;
+      --warning-bg: #fef8ee;
+      --radius: 10px;
+      --radius-lg: 14px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1a1a18;
+        --bg2: #242422;
+        --bg3: #2e2e2c;
+        --text: #f0efe8;
+        --text2: #a8a8a0;
+        --text3: #6a6a64;
+        --border: rgba(255,255,255,0.10);
+        --border2: rgba(255,255,255,0.18);
+        --accent: #60a5fa;
+        --accent-bg: #111a2e;
+        --danger: #e57373;
+        --danger-bg: #2a1a1a;
+        --warning: #e8a84a;
+        --warning-bg: #281f10;
+      }
+    }
+
+    body {
+      font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    header {
+      border-bottom: 0.5px solid var(--border);
+      padding: 1rem 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warning); flex-shrink: 0; }
+
+    .logo-text {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    main {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 4rem;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text3);
+      margin-bottom: 0.6rem;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--text);
+      margin-bottom: 0.5rem;
+    }
+
+    .subtitle {
+      font-size: 15px;
+      color: var(--text2);
+      line-height: 1.6;
+      margin-bottom: 1.75rem;
+    }
+
+    .mode-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .mode-btn {
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border2);
+      background: var(--bg);
+      color: var(--text2);
+      transition: all 0.15s;
+      text-align: center;
+    }
+
+    .mode-btn.active {
+      background: var(--accent-bg);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .mode-desc {
+      font-size: 13px;
+      color: var(--text3);
+      line-height: 1.55;
+      margin-bottom: 14px;
+      min-height: 2.5em;
+    }
+
+    label.input-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text2);
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 160px;
+      padding: 14px;
+      font-size: 14px;
+      font-family: inherit;
+      line-height: 1.6;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius-lg);
+      resize: vertical;
+      transition: border-color 0.15s;
+      outline: none;
+    }
+
+    textarea:focus { border-color: var(--accent); }
+    textarea::placeholder { color: var(--text3); }
+
+    button.primary {
+      display: block;
+      width: 100%;
+      margin-top: 12px;
+      padding: 13px;
+      font-size: 15px;
+      font-weight: 600;
+      font-family: inherit;
+      color: #fff;
+      background: var(--accent);
+      border: none;
+      border-radius: var(--radius-lg);
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    button.primary:hover { opacity: 0.88; }
+    button.primary:active { transform: scale(0.99); }
+    button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .loading {
+      display: none;
+      text-align: center;
+      padding: 2.5rem 0;
+      color: var(--text2);
+      font-size: 14px;
+    }
+
+    .results { display: none; margin-top: 2rem; }
+
+    .summary-card {
+      padding: 1.1rem 1.25rem;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      background: var(--bg2);
+      margin-bottom: 1.5rem;
+    }
+
+    .section-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--text3);
+      margin-bottom: 6px;
+    }
+
+    .summary-text {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    .tactic-item {
+      display: flex;
+      gap: 12px;
+      padding: 11px 0;
+      border-bottom: 0.5px solid var(--border);
+    }
+
+    .tactic-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-top: 6px;
+      flex-shrink: 0;
+    }
+
+    .tactic-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 3px;
+      flex-wrap: wrap;
+    }
+
+    .tactic-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .tactic-type {
+      font-size: 11px;
+      color: var(--text3);
+      background: var(--bg2);
+      border: 0.5px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 20px;
+    }
+
+    .tactic-detail {
+      font-size: 13px;
+      color: var(--text2);
+      line-height: 1.55;
+    }
+
+    .takeaway-card {
+      padding: 1.1rem 1.25rem;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      background: var(--bg2);
+      margin-top: 1.25rem;
+    }
+
+    .takeaway-text {
+      font-size: 14px;
+      color: var(--text);
+      line-height: 1.65;
+    }
+
+    .disclaimer {
+      font-size: 12px;
+      color: var(--text3);
+      margin-top: 1.25rem;
+      line-height: 1.5;
+    }
+
+    footer {
+      text-align: center;
+      padding: 1.5rem;
+      font-size: 12px;
+      color: var(--text3);
+      border-top: 0.5px solid var(--border);
+    }
+
+    @media (max-width: 480px) {
+      h1 { font-size: 22px; }
+      main { padding: 1.5rem 1rem 3rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="dot"></div>
+  <span class="logo-text">UnspinMe</span>
+</header>
+
+<main>
+  <p class="eyebrow">Free AI-powered tool</p>
+  <h1>What are they not telling you?</h1>
+  <p class="subtitle">Paste any article, press release, email, or message. Choose what to scan for — media spin or manipulation tactics.</p>
+
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="btnMedia" onclick="setMode('media')">Media spin</button>
+    <button class="mode-btn" id="btnManip" onclick="setMode('manipulation')">Manipulation tactics</button>
+  </div>
+
+  <p class="mode-desc" id="modeDesc">Detects bias, omissions, framing tricks, weasel words, and propaganda in news articles or corporate content.</p>
+
+  <label class="input-label" for="unspinMsg">Paste the text below</label>
+  <textarea id="unspinMsg" placeholder="Paste an article, press release, email, or any message here..."></textarea>
+
+  <button class="primary" id="unspinBtn" onclick="runUnspin()">Unspin this text</button>
+
+  <div class="loading" id="loading">Analysing the text...</div>
+
+  <div class="results" id="results">
+    <div class="summary-card">
+      <div class="section-label" id="summaryLabel"></div>
+      <div class="summary-text" id="summaryText"></div>
+    </div>
+    <div>
+      <div class="section-label" id="tacticsLabel"></div>
+      <div id="tacticsList"></div>
+    </div>
+    <div class="takeaway-card">
+      <div class="section-label" style="margin-bottom: 8px;">What to look out for</div>
+      <div class="takeaway-text" id="takeawayText"></div>
+    </div>
+    <p class="disclaimer">UnspinMe highlights patterns to support your critical thinking — not verdicts. Always cross-reference with other sources.</p>
+  </div>
+</main>
+
+<footer>
+  unspinme.com &nbsp;·&nbsp; Free tool, no data stored
+</footer>
+
+<script>
+let currentMode = 'media';
+const modeDescs = {
+  media: 'Detects bias, omissions, framing tricks, weasel words, and propaganda in news articles or corporate content.',
+  manipulation: 'Detects psychological pressure, guilt-tripping, gaslighting, false urgency, and coercive language in personal messages.'
+};
+function setMode(mode) {
+  currentMode = mode;
+  document.getElementById('modeDesc').textContent = modeDescs[mode];
+  document.getElementById('btnMedia').classList.toggle('active', mode === 'media');
+  document.getElementById('btnManip').classList.toggle('active', mode === 'manipulation');
+}
+async function runUnspin() {
+  const msg = document.getElementById('unspinMsg').value.trim();
+  if (!msg) return;
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('unspinBtn').disabled = true;
+  document.getElementById('unspinBtn').textContent = 'Analysing...';
+  const mediaPrompt = 'You are a critical media literacy expert. Analyse this text for spin, bias, and manipulation. Return ONLY a valid JSON object with keys: spin_level (low/medium/high), summary, tactics (array of {name,detail,type}), what_is_missing.\n\nText:\n' + msg;
+  const manipPrompt = 'You are a psychology expert in coercive communication. Analyse this message for manipulation tactics. Return ONLY a valid JSON object with keys: spin_level (low/medium/high), summary, tactics (array of {name,detail,type}), what_is_missing.\n\nMessage:\n' + msg;
+  try {
+    const res = await fetch('/api/proxy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000, messages: [{ role: 'user', content: currentMode === 'media' ? mediaPrompt : manipPrompt }] })
+    });
+    const data = await res.json();
+    const raw = data.content[0].text.replace(/```json|```/g, '').trim();
+    showResults(JSON.parse(raw));
+  } catch (e) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('unspinBtn').disabled = false;
+    document.getElementById('unspinBtn').textContent = 'Unspin this text';
+    alert('Something went wrong. Please try again.');
+  }
+}
+function showResults(r) {
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('unspinBtn').disabled = false;
+  document.getElementById('unspinBtn').textContent = 'Unspin this text';
+  const spinLabels = { low: 'Mostly balanced', medium: 'Some spin detected', high: 'Heavy spin / manipulation' };
+  document.getElementById('summaryLabel').textContent = spinLabels[r.spin_level] || 'Analysis';
+  document.getElementById('summaryText').textContent = r.summary;
+  const dotColors = { framing:'#a05c00', omission:'#c0392b', bias:'#a05c00', propaganda:'#c0392b', weasel_words:'#7a7a74', false_balance:'#a05c00', cherry_picking:'#c0392b', pressure:'#c0392b', guilt:'#a05c00', gaslighting:'#c0392b', fear:'#c0392b', flattery:'#7a7a74', urgency:'#a05c00', isolation:'#c0392b', darvo:'#c0392b' };
+  const label = document.getElementById('tacticsLabel');
+  const list = document.getElementById('tacticsList');
+  if (r.tactics && r.tactics.length > 0) {
+    label.textContent = 'Tactics found (' + r.tactics.length + ')';
+    list.innerHTML = r.tactics.map(t => '<div class="tactic-item"><div class="tactic-dot" style="background:' + (dotColors[t.type]||'#a05c00') + '"></div><div><div class="tactic-header"><span class="tactic-name">' + t.name + '</span><span class="tactic-type">' + t.type.replace('_',' ') + '</span></div><div class="tactic-detail">' + t.detail + '</div></div></div>').join('');
+  } else {
+    label.textContent = '';
+    list.innerHTML = '<p style="font-size:14px;color:var(--text2);padding:0.5rem 0;">No major spin tactics detected.</p>';
+  }
+  document.getElementById('takeawayText').textContent = r.what_is_missing;
+  document.getElementById('results').style.display = 'block';
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+</script>
+</body>
+</html>
